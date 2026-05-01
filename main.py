@@ -3,6 +3,16 @@ import asyncio
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport, StdioTransport
 
+from langchain_mcp_adapters.client import MultiServerMCPClient
+from langchain.agents import create_agent
+from langgraph.checkpoint.memory import InMemorySaver
+from langchain_openai import ChatOpenAI
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
 async def stdio_client():
     transport = StdioTransport(
         command="npx",
@@ -76,10 +86,75 @@ async def http_client():
 
         print("-"*120)
 
+async def multi_server_client():
+    client = MultiServerMCPClient(
+        {
+            "contecxt7": {
+                "url": "https://mcp.context7.com/mcp",
+                "transport": "streamable-http"
+            },
+            "met-museum": {
+                "command": "npx",
+                "args": ["-y", "metmuseum-mcp"],
+                "transport": "stdio"
+            }        
+        }
+    )
+
+    openai_model = ChatOpenAI(model="gpt-5-nano")
+
+    tools = await client.get_tools()
+
+    checkpointer = InMemorySaver()
+
+    config = {
+        "configurable": {"thread_id": "conversation_id"}
+    }
+
+    agent = create_agent(
+        model=openai_model,
+        tools=tools,
+        checkpointer=checkpointer,
+    )
+
+    response = await agent.ainvoke(
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You are a smart, useful agent with tools to access code library documentation and art museum collections."
+                },
+                {
+                    "role": "user",
+                    "content": "Give a breif introduction of what you do and the tools you have access to."
+                }
+            ]
+        },
+        config = config
+    )
+
+    print(response.content)
+
+    while True:
+        choice = input("Ask the agent a question. Enter choice 1 or 2 :")
+
+        if choice == "1":
+            print("Your question")
+            query = input("> ")
+            response = await agent.ainvoke(
+                {"messages": [{"role": "user", "content": query}]},
+                config = config
+            )
+            print(response.content)
+        else:
+            print("Exiting...")
+            break
+
+
 async def main():
     # await stdio_client()
-    await http_client()
-
+    #await http_client()
+    await multi_server_client()
 
 if __name__ == "__main__":
     asyncio.run(main())
