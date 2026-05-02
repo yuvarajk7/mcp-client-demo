@@ -101,7 +101,7 @@ async def multi_server_client():
         }
     )
 
-    openai_model = ChatOpenAI(model="gpt-5-nano")
+    openai_model = ChatOpenAI(model="gpt-4o-mini")
 
     tools = await client.get_tools()
 
@@ -133,7 +133,7 @@ async def multi_server_client():
         config = config
     )
 
-    print(response.content)
+    print(response["messages"][-1].content)
 
     while True:
         choice = input("Ask the agent a question. Enter choice 1 or 2 :")
@@ -145,7 +145,7 @@ async def multi_server_client():
                 {"messages": [{"role": "user", "content": query}]},
                 config = config
             )
-            print(response.content)
+            print(response["messages"][-1].content)
         else:
             print("Exiting...")
             break
